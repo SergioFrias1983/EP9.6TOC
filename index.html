@@ -168,7 +168,7 @@
 
 <script>
 /* Versión de la página: se cambia en cada actualización */
-const VERSION = "2.9";
+const VERSION = "3.0";
 const FECHA_VERSION = "26/11/2026";
 
 /* ===================== CONFIGURACIÓN =====================
@@ -223,6 +223,7 @@ const guardar = (k, v) => { try { v == null ? localStorage.removeItem(clave + k)
 const leer = k => { try { return localStorage.getItem(clave + k); } catch (e) { return null; } };
 
 let alumnos = [];      // [{nombre, clave, notas:[{et, v}]}]
+let etiquetas = {};    // columna → nombre a mostrar (fila 1, o fila 2 si la fila 1 está vacía)
 let actividades = [];  // ["act01", ...]
 let abierto = leer("abierto");
 let vista = leer("vista") || (window.innerWidth >= 700 ? "tabla" : "tarjetas");
@@ -273,7 +274,14 @@ async function detectarColumnas() {
     const fin = t.cols.findIndex((_, i) => i > ini && marca(f2, i) === "cf");
     if (ini === -1 || fin === -1) throw new Error("sin ci/cf");
     const cols = [];
-    for (let i = ini + 1; i < fin; i++) if (valor(f1[i])) cols.push(t.cols[i].id);
+    etiquetas = {};
+    for (let i = ini + 1; i < fin; i++) {
+      // Todas las columnas entre ci y cf; el nombre sale de la fila 1, y si está vacía, de la fila 2
+      const nombre = valor(f1[i]) || valor(f2[i]);
+      if (!nombre) continue;                 // columna totalmente vacía: se ignora
+      cols.push(t.cols[i].id);
+      etiquetas[t.cols[i].id] = nombre;
+    }
     if (!cols.length) throw new Error("sin actividades");
     return cols.join(",");
   } catch (e) {
@@ -288,7 +296,7 @@ function valor(c) {
 
 function procesar(t) {
   const desde = cfg.promedio ? 2 : 1;   // columnas de actividades empiezan después del nombre (y del promedio)
-  actividades = t.cols.slice(desde).map(col => (col.label || col.id).trim());
+  actividades = t.cols.slice(desde).map(col => (etiquetas[col.id] || col.label || col.id).trim());
   alumnos = [];
   // slice(1): se saltea la fila 2 de la planilla
   t.rows.slice(1).forEach(r => {
